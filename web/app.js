@@ -1015,6 +1015,13 @@ function liveFeedRows(items) {
   }).join("");
 }
 
+function emptyFeedRow(st = {}) {
+  const msg = st.running && st.warming_up
+    ? "Warming up model — first flows appear in ~30 seconds."
+    : "No flows scored yet. Press “Start stream”.";
+  return `<tr><td colspan="7" class="empty">${esc(msg)}</td></tr>`;
+}
+
 function liveAlertCards(alerts, incidents) {
   const reportFor = (id) => (state.reports || []).find((r) => r.incident_id === id)?.id;
   const alertsHtml = (alerts || []).slice().reverse().slice(0, 12).map((a) => `
@@ -1044,7 +1051,9 @@ function updateLiveUi(d, appendFeed = false) {
 
   const stateLabel = $("#live-state-label");
   if (stateLabel) {
-    stateLabel.textContent = st.running ? "streaming" : st.error ? "error" : "stopped";
+    stateLabel.textContent = st.running
+      ? (st.warming_up ? "warming up" : "streaming")
+      : st.error ? "error" : "stopped";
     stateLabel.classList.toggle("live", !!st.running);
   }
   const dot = $("#nav-live-dot");
@@ -1061,7 +1070,7 @@ function updateLiveUi(d, appendFeed = false) {
       if (body.querySelector(".empty")) body.innerHTML = "";
       body.insertAdjacentHTML("beforeend", rows);
     } else {
-      body.innerHTML = rows || `<tr><td colspan="7" class="empty">No flows scored yet. Press “Start stream”.</td></tr>`;
+      body.innerHTML = rows || emptyFeedRow(st);
     }
     if (state.autoScroll) {
       const wrap = $("#live-feed-wrap");
@@ -1123,7 +1132,7 @@ async function viewLive() {
 
   return `${pageHead("Real-time", "Live Detection",
     "Score a stream of flows, correlate alerts, and generate AI reports as events arrive.",
-    `<span class="chip ${running ? "live" : ""}" id="live-state-label">${running ? "streaming" : "stopped"}</span>`)}
+    `<span class="chip ${running ? "live" : ""}" id="live-state-label">${running ? (st.warming_up ? "warming up" : "streaming") : "stopped"}</span>`)}
   <section class="panel mb">
     <div class="panel-head"><span class="dot"></span><h2>Stream controls</h2>${keyBadge}</div>
     <div class="live-form">
@@ -1177,7 +1186,7 @@ async function viewLive() {
       <div class="panel-head"><span class="dot"></span><h2>Event feed</h2><span class="hint" id="live-feed-count">${num(d.feed?.total || 0)} events</span></div>
       <div class="table-wrap live-feed-wrap" id="live-feed-wrap">
         <table><thead><tr><th>Time</th><th>Flow</th><th>Prediction</th><th>Conf.</th><th>Anomaly</th><th>Fused</th><th>Truth</th></tr></thead>
-        <tbody id="live-feed-body">${liveFeedRows(d.feed?.items || []) || `<tr><td colspan="7" class="empty">No flows scored yet. Press “Start stream”.</td></tr>`}</tbody></table>
+        <tbody id="live-feed-body">${liveFeedRows(d.feed?.items || []) || emptyFeedRow(st)}</tbody></table>
       </div>
     </section>
     <section>

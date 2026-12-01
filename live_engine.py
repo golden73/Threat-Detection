@@ -353,6 +353,7 @@ def main() -> int:
     started = time.time()
     meta = {
         "running": True,
+        "warming_up": True,
         "source": args.source,
         "interface": args.interface if args.source == "tshark" else None,
         "rate": args.rate if args.source == "replay" else None,
@@ -371,7 +372,11 @@ def main() -> int:
     events_processed = detections = 0
     last_publish = 0.0
     try:
+        print("loading model and calibrating anomaly threshold...", flush=True)
         detector = Detector(ROOT / args.data, args.contamination)
+        meta["warming_up"] = False
+        _atomic_json(STATUS_PATH, {**meta, "events": events_processed,
+                                   "detections": detections})
         if args.source == "replay":
             source = replay_source(ROOT / args.data, args.count, args.rate, args.seed)
         else:
@@ -402,6 +407,7 @@ def main() -> int:
         return 1
     finally:
         meta["running"] = False
+        meta["warming_up"] = False
         meta["events"] = events_processed
         meta["detections"] = detections
         meta["uptime_seconds"] = round(time.time() - started, 1)
